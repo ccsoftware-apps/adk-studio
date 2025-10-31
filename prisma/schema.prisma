@@ -1,0 +1,114 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Agent model
+model Agent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  name        String
+  type        String   // AgentType enum: "llm", "sequential", "parallel", "loop", "custom"
+  description String?
+  model       String?  // GeminiModel enum
+  instruction String?
+  tools       Json     @default("[]") // ToolConfig[]
+  subAgents   Json     @default("[]") // string[]
+  config      Json     @default("{}") // Record<string, any>
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("agents")
+}
+
+// Custom tools model
+model CustomTool {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  name        String
+  description String
+  category    String   // ToolCategory enum: "google", "database", "third-party", "custom"
+  code        String
+  parameters  Json     @default("{}") // ToolParameter[]
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("custom_tools")
+}
+
+// Workflows model
+model Workflow {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  name        String
+  description String?
+  type        String   // AgentType enum
+  nodes       Json     @default("[]") // WorkflowNode[]
+  edges       Json     @default("[]") // WorkflowEdge[]
+  config      Json     @default("{}") // Record<string, any>
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("workflows")
+}
+
+// NextAuth.js models
+model User {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.VarChar
+  name          String?   @db.VarChar
+  email         String?   @unique @db.VarChar
+  emailVerified DateTime? @map("emailVerified")
+  image         String?   @db.VarChar
+  createdAt     DateTime? @default(now()) @map("created_at")
+  updatedAt     DateTime? @default(now()) @updatedAt @map("updated_at")
+
+  accounts Account[]
+  sessions Session[]
+
+  @@map("users")
+}
+
+model Account {
+  userId            String  @db.VarChar
+  type              String  @db.VarChar
+  provider          String  @db.VarChar
+  providerAccountId String  @db.VarChar
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String? @db.VarChar
+  scope             String? @db.VarChar
+  id_token          String?
+  session_state     String? @db.VarChar
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @id @db.VarChar
+  userId       String   @db.VarChar
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verificationTokens")
+}
